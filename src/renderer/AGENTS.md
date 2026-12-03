@@ -20,7 +20,7 @@ React 19 UI shown full screen at ten feet and driven by gamepad or keyboard. Tal
 - `src/prefs.ts`: snapshot of machine settings and the active profile (`usePrefs`) and their setters (`reloadSettings` after main changed them itself); sets `data-accent` and `data-cih` (the whole composition scaled into a 2.39:1 band, `styles.css`) on `<html>`, switches the interface sounds, and refreshes history on a profile change
 - `src/sounds.ts`: interface sounds synthesized with WebAudio (`cue`: move, select, back, and the curtain when a film starts; `cueFor` maps a pressed `Action`), called from `press` in `input.ts`
 - `src/wall/`: endlessly wrapping cover-art wall, Continuar rail (in progress, next episode, downloads; X removes a title), baseline entry and `ambilight` (low-cost poster colour field); a Continuar tile at rest warms its link (`warmPlay`); `_hooks/use-geometry.ts` owns the wall geometry constants
-- `src/detail/`: entry page (backdrop with `_components/trailer.tsx` fading in over it, cópias, episodes, play/download); `autoPlay` (Continuar's next episode) plays the best cópia of where the series is as soon as it is ranked
+- `src/detail/`: entry page (backdrop with `_components/trailer.tsx` fading in over it, cópias, episodes, play/download); `resume` (Continuar's A) opens on that video with Assistir ready, never playing by itself, so the cópia or the episode can still change
 - `src/search/search.tsx`: search screen
 - `src/keyboard.ts`: alphabetical on-screen keyboard layouts and movement (`LAYOUTS`, `moveKey`, `typeKey`)
 - `src/pad.ts`: pad button names, keyboard labels and arrows used by the glyph components (`PadButton`, `KEY_LABEL`, `PAD_ACTION`)

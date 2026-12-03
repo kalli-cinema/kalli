@@ -28,11 +28,11 @@ type DetailProps = {
   onClose: () => void
   onPlay: (req: PlayRequest) => void
   active: boolean
-  /** Opened from Continuar's "next episode": play the best cópia of where we are as soon as it's known. */
-  autoPlay?: boolean
+  /** Opened from Continuar: the video (episode key) to open on, with Assistir ready instead of the episode list. */
+  resume?: string
 }
 
-export function Detail({ item, onClose, onPlay, active, autoPlay }: DetailProps) {
+export function Detail({ item, onClose, onPlay, active, resume }: DetailProps) {
   const meta = useMeta(item.type, item.id, true)
   const m: MetaPreview & Partial<Meta> = { ...item, ...meta }
   const lib = useLibrary()
@@ -45,6 +45,8 @@ export function Detail({ item, onClose, onPlay, active, autoPlay }: DetailProps)
 
   const here = useMemo(() => {
     const flat = flatEpisodes(seasons)
+    const asked = resume && flat.find((x) => x.v.id === resume)
+    if (asked) return asked
     const inProgress = flat.filter((x) => lib.progress[x.v.id]).sort((a, b) => lib.progress[b.v.id].at - lib.progress[a.v.id].at)[0]
     if (inProgress) return inProgress
     const lastWatched = flat.reduce((acc, x, i) => (lib.watched[x.v.id] ? i : acc), -1)
@@ -62,7 +64,8 @@ export function Detail({ item, onClose, onPlay, active, autoPlay }: DetailProps)
   const ep = isSeries ? seasons[si]?.eps[ei] : undefined
 
   // A series opens on its episodes straight away (they fill in when the meta lands), not on actions first.
-  const [mode, setMode] = useState<Mode>(item.type === 'series' ? 'episodes' : 'actions')
+  // From Continuar it opens on Assistir (B still goes to the episodes).
+  const [mode, setMode] = useState<Mode>(item.type === 'series' && !resume ? 'episodes' : 'actions')
   useEffect(() => {
     if (meta !== undefined && item.type === 'series' && !m.videos?.length) setMode('actions')
   }, [meta])
@@ -106,11 +109,6 @@ export function Detail({ item, onClose, onPlay, active, autoPlay }: DetailProps)
     if (isSeries) justPlayed.current = req.key
     onPlay(req)
   }
-  useEffect(() => {
-    if (!autoPlay || meta === undefined) return
-    setMode('actions')
-    setQueued(true)
-  }, [meta === undefined])
   useEffect(() => {
     if (!queued || resolving) return
     setQueued(false)
