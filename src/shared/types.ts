@@ -324,7 +324,7 @@ export type History = {
 /** Saved on exit with the request, so Continuar resumes the same cópia without re-ranking. */
 export type Progress = PlayRequest & { pos: number; dur: number; at: number }
 
-/** `ahead`: fetched by itself while the episode before it plays; never touches an existing download, deleted once watched. */
+/** `ahead`: fetched by itself while the episode before it plays; never touches an existing download. Any episode download (ahead or not) is deleted once watched. */
 export type DownloadRequest = PlayRequest & { filename?: string; ahead?: boolean }
 
 export type Download = DownloadRequest & {

@@ -41,9 +41,36 @@ export async function remove(key: string) {
   const inside = rel && !rel.startsWith('..') && !isAbsolute(rel)
   if (inside) {
     const top = rel.split(/[\\/]/)
-    // Windows keeps a file locked for a moment after its writer closes: retry instead of failing.
-    await rm(join(lib, d.torrent && top.length > 1 ? top[0] : rel), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+    // Windows keeps a file locked for a moment after its writer (or a torrent being destroyed) closes: retry instead of failing.
+    try {
+      await rm(join(lib, d.torrent && top.length > 1 ? top[0] : rel), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+    } catch (e) {
+      // Still locked: keep it listed (Perfil → Downloads) rather than leave a file nobody can see; a download ahead
+      // is tried again at the next start (`sweep`).
+      if (!state.downloads[key]) {
+        state.downloads[key] = { ...d, state: 'error', error: 'não deu para apagar o arquivo' }
+        save()
+        onChange(state.downloads[key])
+      }
+      throw e
+    }
   }
+}
+
+// A download ahead nobody came back for in this long gives its space back.
+const AHEAD_KEEP = 30 * 86_400_000
+
+/** Episodes (ahead or asked for) are deleted once watched; a film a person downloaded stays. */
+export const goesOnceWatched = (d: Download) => !!d.ahead || d.type === 'series'
+
+/**
+ * At start: episode downloads watched by any profile after they were downloaded (a rewatch keeps its new copy) are deleted, and so are downloads ahead stopped on an error or
+ * unwatched for a month (a person never asked for those).
+ */
+export function sweep(watchedAt: (key: string) => number) {
+  for (const d of list())
+    if ((goesOnceWatched(d) && watchedAt(d.key) > d.at) || (d.ahead && (d.state === 'error' || Date.now() - d.at > AHEAD_KEEP)))
+      void remove(d.key).catch(() => {})
 }
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180)
@@ -55,8 +82,10 @@ export function add({ fallbacks: _, ...req }: DownloadRequest): Download | undef
   const existing = state.downloads[req.key]
   if (existing) {
     if (req.ahead) return existing
-    // Asked for by a person: it stays after being watched.
+    // Asked for by a person: no longer disposable (a film stays after being watched; an episode still goes).
     existing.ahead = false
+    // Asked for again now: a watch before this moment must not make `sweep` delete it.
+    existing.at = Date.now()
     // Same video again: keep the bytes we have, continue from the freshly resolved link.
     if (!jobs.has(req.key) && existing.state !== 'done') Object.assign(existing, { url: req.url, headers: req.headers })
     return resume(req.key)!

@@ -569,7 +569,8 @@ function endPlayback(st: PlayerState) {
   if (win.isVisible()) win.focus()
 }
 
-async function startPlay(req: PlayRequest) {
+/** `direct`: skip an unfinished download of this video and play the link itself (the download just failed to open). */
+async function startPlay(req: PlayRequest, direct = false): Promise<void> {
   const seq = ++playSeq
   // The film owns the connection: Kalli's own update download steps aside.
   updater.hold(true)
@@ -586,13 +587,26 @@ async function startPlay(req: PlayRequest) {
   if (seq !== playSeq) return
   // Finished download: straight from disk. Downloading: through the local server (or WebTorrent's).
   // P2P without a download: a throwaway stream, deleted when playback ends.
-  const dl = state.downloads[req.key]
+  let dl: Download | undefined = state.downloads[req.key]
+  // A download that stopped on an error (often an expired link) must not stand between the person and the video: it
+  // plays from its link instead, and one fetched ahead (disposable) goes, so the next play is clean too.
+  if (dl && (direct || dl.state === 'error')) {
+    if (dl.ahead) void downloads.remove(dl.key).catch(() => {})
+    dl = undefined
+  }
   let url = req.url
   let local = true
   let streamed: TorrentRef | undefined
-  if (dl?.state === 'done' && dl.file) url = dl.file
-  else if (dl && (dl.size || dl.torrent)) url = await downloads.playUrl(dl)
-  else if (req.torrent) url = await torrents.stream((streamed = req.torrent))
+  let fromDownload = false
+  if (dl?.state === 'done' && dl.file) {
+    url = dl.file
+    fromDownload = true
+  } else if (dl && (dl.size || dl.torrent)) {
+    const at = await downloads.playUrl(dl).catch(() => undefined)
+    if (!at) return seq === playSeq ? startPlay(req, true) : undefined
+    url = at
+    fromDownload = true
+  } else if (req.torrent) url = await torrents.stream((streamed = req.torrent))
   else {
     // A link checked minutes ago already led to its CDN: mpv skips the resolver's round trip (often seconds).
     url = resolvedOf(req.url) ?? req.url
@@ -637,8 +651,9 @@ async function startPlay(req: PlayRequest) {
           delete h.progress[req.key]
           h.watched[req.key] = Date.now()
           if (req.next) h.upNext[req.metaId] = { ...req.next, metaId: req.metaId, type: req.type, poster: req.poster, at: Date.now() }
-          // Fetched ahead only to be watched: once it has been, the disk gets the space back.
-          if (state.downloads[req.key]?.ahead) void downloads.remove(req.key)
+          // An episode (fetched ahead or by hand) is downloaded to be watched: once it has been, the disk gets the space back.
+          const done = state.downloads[req.key]
+          if (done && downloads.goesOnceWatched(done)) void downloads.remove(req.key).catch(() => {})
         } else h.progress[req.key] = { ...keep, pos: st.pos, dur: st.dur, at: Date.now() }
       }
       save()
@@ -646,6 +661,8 @@ async function startPlay(req: PlayRequest) {
       if (player.isPlaying()) return
       // Closed while playing: the position is saved above, now the app can go (the screen back first).
       if (quitting) return void endCinema().finally(() => app.quit())
+      // An unfinished download wouldn't open: the same cópia plays from its link (a broken download ahead goes).
+      if (st.error && fromDownload) return void startPlay(req, true).catch((e: Error) => endPlayback({ ...st, error: e.message }))
       // This cópia wouldn't open (mpv's "código 2"): the next best one starts in its place, with a word on screen.
       if (st.error && fallbacks?.length) {
         notify({ kind: 'player', title: 'Essa cópia não abriu', body: `Tentando outra: ${fallbacks[0].label || 'próxima da lista'}` })
@@ -724,7 +741,12 @@ ipcMain.handle('player:view', () => {
 ipcMain.handle('downloads', () => downloads.list())
 ipcMain.handle('download:add', (_, req: DownloadRequest) => downloads.add(req))
 ipcMain.handle('download:pause', (_, key: string) => downloads.pause(key))
-ipcMain.handle('download:resume', (_, key: string) => downloads.resume(key))
+ipcMain.handle('download:resume', (_, key: string) => {
+  const d = downloads.resume(key)
+  // Resumed by a person: a watch before this moment must not make `sweep` delete it.
+  if (d) d.at = Date.now()
+  return d
+})
 ipcMain.handle('download:remove', async (_, key: string) => {
   if (player.current()?.req.key === key) throw new Error('Pare o vídeo antes de apagar o download dele.')
   await downloads.remove(String(key))
@@ -762,6 +784,7 @@ app.whenReady().then(() => {
   void restoreDisplay()
   downloads.startServer()
   downloads.resumeAll(onDownload)
+  downloads.sweep((key) => Math.max(0, ...Object.values(state.history).map((h) => h.watched[key] ?? 0)))
   // Fetch the player now (first run), so it is ready by the first play.
   mpv.watch((s) => win.webContents.send('player:status', s))
   void mpv.ensure().catch(() => {})

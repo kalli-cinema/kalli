@@ -49,7 +49,7 @@ export function App() {
   )
   useEffect(() => kalli.onBigPicture(setBigPicture), [])
   // A film picked on another film's end card: its page opens as the player goes.
-  useEffect(() => kalli.onOpen((m) => (setAutoPlay(false), setOpen(m))), [])
+  useEffect(() => kalli.onOpen((m) => (setResumeKey(undefined), setOpen(m))), [])
   useEffect(() => void document.body.classList.toggle('is-bigpicture', bigPicture), [bigPicture])
   // Errors stay until the next press, so nobody misses one while looking away from the screen.
   // That press only dismisses: it must not also replay the cópia that just failed.
@@ -94,20 +94,15 @@ export function App() {
     setPlaying(null)
   }
 
-  const [autoPlay, setAutoPlay] = useState(false)
-  const openTitle = (m: MetaPreview) => (setAutoPlay(false), setOpen(m))
-  const openRail = (item: RailItem, andPlay = false) => {
-    setAutoPlay(andPlay)
+  // Continuar's A: the entry opens on that video, ready to watch, so the cópia or the episode can still change.
+  const [resumeKey, setResumeKey] = useState<string>()
+  const openTitle = (m: MetaPreview) => (setResumeKey(undefined), setOpen(m))
+  const openRail = (item: RailItem, ready = false) => {
+    setResumeKey(ready ? item.key : undefined)
     // The entry fetches the full meta; this is enough to start the morph.
     setOpen({ id: item.metaId, type: item.type, name: item.title.split(' · ')[0], poster: item.poster, background: item.background })
   }
-
-  // A next episode has no cópia yet: its entry opens on it and plays the best one as soon as it's ranked.
-  const resume = (item: RailItem) => {
-    const req = item.progress ?? item.download
-    if (req) play({ ...req, label: item.download?.label ?? req.label })
-    else openRail(item, true)
-  }
+  const resume = (item: RailItem) => openRail(item, true)
 
   const toggleDownload = (item: RailItem) => {
     const d = item.download!
@@ -145,7 +140,7 @@ export function App() {
       </AnimatePresence>
       <AnimatePresence>
         {open && (
-          <Detail key={open.id} item={open} autoPlay={autoPlay} onClose={() => setOpen(null)} onPlay={(r) => play(r)} active={!profile && !playing && !preshow} />
+          <Detail key={open.id} item={open} resume={resumeKey}onClose={() => setOpen(null)} onPlay={(r) => play(r)} active={!profile && !playing && !preshow} />
         )}
       </AnimatePresence>
       <AnimatePresence>{profile && <ProfileMenu onClose={() => (setProfile(false), reloadSections())} />}</AnimatePresence>

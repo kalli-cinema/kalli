@@ -6,7 +6,7 @@ import { Scrim } from '../../_components/scrim.tsx'
 import { copyLabel, verdictText } from '../../format.ts'
 import { pointerMoved, useActions } from '../../input.ts'
 import { travel, tx } from '../../motion.ts'
-import { downloadable, playable } from '../../streams.ts'
+import { downloadable, watchable } from '../../streams.ts'
 import { CopyRow } from './copy-row.tsx'
 
 type CopiesProps = { ranked: Ranked[]; bandwidth?: number; onClose: () => void; onPlay: (r: Ranked) => void; onDownload: (r: Ranked) => void }
@@ -32,7 +32,7 @@ export function Copies(p: CopiesProps) {
     if (a === 'down') move(i + 1)
     if (a === 'lt') move(i - 6)
     if (a === 'rt') move(i + 6)
-    if (a === 'a' && playable(p.ranked[i])) p.onPlay(p.ranked[i])
+    if (a === 'a' && watchable(p.ranked[i])) p.onPlay(p.ranked[i])
     if (a === 'x' && downloadable(p.ranked[i])) p.onDownload(p.ranked[i])
     if (a === 'b') p.onClose()
   })
@@ -59,7 +59,7 @@ export function Copies(p: CopiesProps) {
             c={c}
             focused={j === i}
             onHover={() => pointerMoved() && ((byPointer.current = true), setI(j))}
-            onClick={() => playable(c) && p.onPlay(c)}
+            onClick={() => watchable(c) && p.onPlay(c)}
           />
         ))}
       </ol>
@@ -68,7 +68,7 @@ export function Copies(p: CopiesProps) {
         {verdictText(r)}
       </p>
       <span className="sheet-hints">
-        {playable(r) && <Hint b="A">Assistir</Hint>}
+        {watchable(r) && <Hint b="A">Assistir</Hint>}
         {downloadable(r) && <Hint b="X">Baixar</Hint>}
         <Hint b={['LT', 'RT']}>Página</Hint>
         <Hint b="B">Fechar</Hint>

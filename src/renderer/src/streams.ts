@@ -3,6 +3,10 @@ import type { MetaPreview, PlayRequest, Stream, Video } from '../../shared/types
 import { copyLabel, episodeLabel } from './format.ts'
 
 export const playable = (r: Ranked) => r.verdict === 'instant' || r.verdict === 'tight' || r.verdict === 'p2p'
+/** Plays now, maybe with pauses: a cópia heavier than the measured link still streams when the person asks. */
+export const watchable = (r: Ranked) => playable(r) || r.verdict === 'download'
+/** The pick for A: the best cópia that plays smoothly, else the best one that plays at all (a slow link never blocks). */
+export const bestPlay = (ranked: Ranked[]) => ranked.find(playable) ?? ranked.find(watchable)
 export const downloadable = (r: Ranked) => r.verdict !== 'uncached' && r.verdict !== 'unplayable' && r.verdict !== 'dead'
 
 /** Tracker URLs an addon attached to a P2P cópia (`tracker:<url>` sources). */
@@ -15,7 +19,7 @@ export const trackers = (s: Stream) => s.sources?.filter((x) => x.startsWith('tr
 export function playRequest(r: Ranked, m: MetaPreview, ep?: Video, next?: Video, ranked?: Ranked[]): PlayRequest {
   const s = r.stream
   const fallbacks = ranked
-    ?.filter((o) => o !== r && playable(o))
+    ?.filter((o) => o !== r && watchable(o))
     .slice(0, 3)
     .map((o) => playRequest(o, m, ep, next))
   return {
