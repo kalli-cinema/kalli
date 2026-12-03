@@ -651,8 +651,9 @@ async function startPlay(req: PlayRequest, direct = false): Promise<void> {
           delete h.progress[req.key]
           h.watched[req.key] = Date.now()
           if (req.next) h.upNext[req.metaId] = { ...req.next, metaId: req.metaId, type: req.type, poster: req.poster, at: Date.now() }
-          // Fetched ahead only to be watched: once it has been, the disk gets the space back.
-          if (state.downloads[req.key]?.ahead) void downloads.remove(req.key)
+          // An episode (fetched ahead or by hand) is downloaded to be watched: once it has been, the disk gets the space back.
+          const done = state.downloads[req.key]
+          if (done && downloads.goesOnceWatched(done)) void downloads.remove(req.key).catch(() => {})
         } else h.progress[req.key] = { ...keep, pos: st.pos, dur: st.dur, at: Date.now() }
       }
       save()
@@ -740,7 +741,12 @@ ipcMain.handle('player:view', () => {
 ipcMain.handle('downloads', () => downloads.list())
 ipcMain.handle('download:add', (_, req: DownloadRequest) => downloads.add(req))
 ipcMain.handle('download:pause', (_, key: string) => downloads.pause(key))
-ipcMain.handle('download:resume', (_, key: string) => downloads.resume(key))
+ipcMain.handle('download:resume', (_, key: string) => {
+  const d = downloads.resume(key)
+  // Resumed by a person: a watch before this moment must not make `sweep` delete it.
+  if (d) d.at = Date.now()
+  return d
+})
 ipcMain.handle('download:remove', async (_, key: string) => {
   if (player.current()?.req.key === key) throw new Error('Pare o vídeo antes de apagar o download dele.')
   await downloads.remove(String(key))
@@ -778,6 +784,7 @@ app.whenReady().then(() => {
   void restoreDisplay()
   downloads.startServer()
   downloads.resumeAll(onDownload)
+  downloads.sweep((key) => Math.max(0, ...Object.values(state.history).map((h) => h.watched[key] ?? 0)))
   // Fetch the player now (first run), so it is ready by the first play.
   mpv.watch((s) => win.webContents.send('player:status', s))
   void mpv.ensure().catch(() => {})
