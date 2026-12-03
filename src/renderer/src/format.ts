@@ -63,7 +63,7 @@ export function verdictText(r: Ranked): string {
     case 'tight':
       return `Começa agora, no limite da conexão (${net}, ${need}).` + sw
     case 'download':
-      return `Pesada demais para assistir sem pausas (${net}, ${need}). Baixe e comece a ver durante o download.` + sw
+      return `Pesada para a conexão (${net}, ${need}): toca agora, mas pode pausar para carregar. Baixando, não pausa.` + sw
     case 'p2p':
       return (
         `Torrent direto${r.info.seeders != null ? ` com ${r.info.seeders} fontes` : ''}: começa quando encontrar as fontes, e a velocidade depende delas.` + sw
@@ -81,7 +81,7 @@ export function verdictText(r: Ranked): string {
 export const VERDICT_TAG: Record<Ranked['verdict'], string> = {
   instant: 'Agora',
   tight: 'No limite',
-  download: 'Baixar antes',
+  download: 'Com pausas',
   p2p: 'Torrent',
   uncached: 'Ainda não pronta',
   unplayable: 'Indisponível',

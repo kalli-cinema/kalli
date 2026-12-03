@@ -3,7 +3,7 @@ import { parseRuntime } from '../../../../shared/ranking.ts'
 import type { After, PlayRequest } from '../../../../shared/types.ts'
 import { useStreams } from '../../_hooks/use-streams.ts'
 import { ipcError } from '../../format.ts'
-import { playable, playRequest } from '../../streams.ts'
+import { bestPlay, playRequest } from '../../streams.ts'
 
 const kalli = window.kalli
 
@@ -23,7 +23,7 @@ export function useAfter(req: PlayRequest, near: boolean) {
 
   useEffect(() => {
     if (!go || !next || !ranked || measuring) return
-    const best = ranked.find(playable)
+    const best = bestPlay(ranked)
     if (!best) {
       setGo(false)
       return setError(`Nenhuma cópia de ${next.name} toca agora. Escolha uma na página do filme.`)

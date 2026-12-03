@@ -17,7 +17,7 @@ import { Episodes } from './_components/episodes.tsx'
 import { Trailer } from './_components/trailer.tsx'
 import { useStreams } from '../_hooks/use-streams.ts'
 import { flatEpisodes, groupSeasons, nextEpisode } from '../seasons.ts'
-import { downloadable, playable, playRequest } from '../streams.ts'
+import { bestPlay, downloadable, playRequest } from '../streams.ts'
 
 const kalli = window.kalli
 
@@ -79,7 +79,7 @@ export function Detail({ item, onClose, onPlay, active, autoPlay }: DetailProps)
 
   const runtimeMin = parseRuntime(m.runtime)
   const { ranked, bandwidth, measuring, slow, failed, asked, retry } = useStreams(item.type, videoId, runtimeMin)
-  const best = ranked?.find(playable)
+  const best = ranked ? bestPlay(ranked) : undefined
   const bestDownload = ranked?.filter(downloadable).sort((a, b) => b.keep - a.keep)[0]
   const vid = isSeries ? ep?.id : item.id
   const dl = vid ? lib.downloads[vid] : undefined

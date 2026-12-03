@@ -3,7 +3,7 @@ import type { Meta, Video } from '../../../../shared/types.ts'
 import { useStreams } from '../../_hooks/use-streams.ts'
 import { ipcError } from '../../format.ts'
 import { nextEpisode, type Season } from '../../seasons.ts'
-import { playable, playRequest } from '../../streams.ts'
+import { bestPlay, playRequest } from '../../streams.ts'
 
 const kalli = window.kalli
 
@@ -20,7 +20,7 @@ export function useEpisodeStart(meta: Meta | null | undefined, seasons: Season[]
 
   useEffect(() => {
     if (!go || !ready || !target || !meta) return
-    const best = ranked?.find(playable)
+    const best = ranked && bestPlay(ranked)
     if (!best) {
       setGo(false)
       return setError(`Nenhuma cópia de T${target.season} E${target.episode} toca agora. Escolha uma na página da série.`)
