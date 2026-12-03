@@ -34,6 +34,7 @@ Electron main process: window and tray, IPC handlers, Stremio addon client, mpv 
 - The end card's `after` never offers a watched or disliked (-1) film, nor the recommendations of a disliked one; `open` from the overlay is validated (string id and type) and sent to the app only after `player:exit`
 - `download:remove` refuses the download that is playing; a removed download's late job reports are dropped (`changed` checks it is still the one in `state.downloads`)
 - Notifications go through `notify` in `index.ts` to the app and the overlay: downloads starting, finishing or failing (never a pause), controllers, and a cópia that failed and was replaced
+- A play never depends on a broken download: one in `error` is skipped (a download ahead is deleted), and a download that fails to open in mpv is retried once from the link (`startPlay(req, true)`); a `remove` whose file stays locked keeps the entry as `error` instead of orphaning the file
 - A play that fails before playback moves (mpv exit code, e.g. 2) starts `PlayRequest.fallbacks[0]` in its place with the rest as its fallbacks; fallbacks are never saved with progress or downloads
 - `store.save()` writes tmp + rename; keep it atomic, installed addon URLs can carry debrid keys
 - `store.load()` merges saved settings over `SETTINGS`; new settings need a default there, new profile fields one in `newProfile()`

@@ -246,7 +246,7 @@ export function Detail({ item, onClose, onPlay, active, autoPlay }: DetailProps)
                         ? `Continuar de ${clock(progress.pos)}`
                         : dl?.state === 'done'
                           ? 'Assistir do disco'
-                          : dl
+                          : dl && dl.state !== 'error'
                             ? 'Assistir enquanto baixa'
                             : 'Assistir'}
                 </ActionButton>
